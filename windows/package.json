@@ -1,6 +1,6 @@
 {
   "name": "noctaa-desktop",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "noctaa Desktop",
   "author": "noctaa",
   "main": "main.cjs",
@@ -17,6 +17,8 @@
     "productName": "noctaa",
     "files": [
       "main.cjs",
+      "theme-preload.cjs",
+      "titlebar.html",
       "build/icon.ico",
       "package.json"
     ],
