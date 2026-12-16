@@ -1,0 +1,53 @@
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid version' }
+          "version=$version" >> $env:GITHUB_OUTPUT
+      - name: Create standalone x64 installer
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run build
+      - name: Check installer
+        shell: pwsh
+        run: |
+          $file = Get-Item dist/noctaa-Setup.exe -ErrorAction Stop
+          if ($file.Length -lt 1MB) { throw 'Installer is incomplete' }
+          $checksum = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower() + '  noctaa-Setup.exe'
+          [IO.File]::WriteAllText((Join-Path (Get-Location) 'dist/noctaa-Setup.sha256'), $checksum + "`n", [Text.Encoding]::ASCII)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: noctaa-windows-installer
+          path: |
+            windows/dist/noctaa-Setup.exe
+            windows/dist/noctaa-Setup.sha256
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: noctaa-windows-installer
+          path: dist
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum --check noctaa-Setup.sha256)
+          tag="windows-v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag already exists. Increment windows/package.json version for an update."
+            exit 1
+          fi
+          gh release create "$tag" dist/noctaa-Setup.exe dist/noctaa-Setup.sha256 \
+            --target "$GITHUB_SHA" --title "noctaa Windows $VERSION" --latest \
+            --notes "Instalador Windows x64. No requiere instalar Node.js. El instalador no está firmado digitalmente."
