@@ -1,6 +1,6 @@
 {
   "name": "noctaa-desktop",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "noctaa Desktop",
   "author": "noctaa",
   "main": "main.cjs",
@@ -17,6 +17,7 @@
     "productName": "noctaa",
     "files": [
       "main.cjs",
+      "desktop-notifications.cjs",
       "discord-presence.cjs",
       "theme-preload.cjs",
       "titlebar.html",
@@ -31,7 +32,8 @@
     "nsis": {
       "oneClick": false,
       "perMachine": false,
-      "createDesktopShortcut": true
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
     },
     "artifactName": "noctaa-Setup.${ext}"
   }

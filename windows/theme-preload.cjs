@@ -6,6 +6,11 @@ if(process.isMainFrame&&location.origin==='https://noctaa.onrender.com'){
   setMode:value=>ipcRenderer.invoke('noctaa:discord-set-mode',value),
   update:track=>ipcRenderer.send('noctaa:discord-track',track)
  }));
+ contextBridge.exposeInMainWorld('noctaaNotices',Object.freeze({
+  setEnabled:value=>ipcRenderer.invoke('noctaa:desktop-notices-set',value),
+  send:(id,body)=>ipcRenderer.send('noctaa:desktop-notice',id,body),
+  onPoll:fn=>{if(typeof fn==='function')ipcRenderer.on('noctaa:desktop-notice-poll',()=>fn())}
+ }));
  let previous='';
  function watchTheme(){
   const root=document.documentElement;

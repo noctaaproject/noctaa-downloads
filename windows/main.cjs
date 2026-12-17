@@ -1,6 +1,7 @@
-const {app,BrowserWindow,WebContentsView,shell,dialog,ipcMain}=require('electron');
+const {app,BrowserWindow,WebContentsView,shell,dialog,ipcMain,Notification}=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
+const {createDesktopNotices}=require('./desktop-notifications.cjs');
 const {DiscordPresence,validMode}=require('./discord-presence.cjs');
 const HOME='https://noctaa.onrender.com';
 let win,appContents,busy=false;
@@ -90,6 +91,13 @@ function create(){
  });
  function receivePresence(e,track){if(trustedPresence(e))presence.update(track)}
  ipcMain.on('noctaa:discord-track',receivePresence);
+ const desktopNotices=createDesktopNotices({Notification,file:path.join(app.getPath('userData'),'desktop-notifications.json'),icon:path.join(__dirname,'build','icon.ico'),focus:()=>{if(window.isDestroyed())return;if(window.isMinimized())window.restore();window.show();window.focus();wc.focus()}});
+ ipcMain.handle('noctaa:desktop-notices-set',(e,enabled)=>trustedPresence(e)?desktopNotices.setEnabled(enabled):{enabled:false,supported:false});
+ function receiveDesktopNotice(e,id,body){if(trustedPresence(e))desktopNotices.send(id,body)}
+ ipcMain.on('noctaa:desktop-notice',receiveDesktopNotice);
+ // Poll only for notifications while the enabled app is minimized.
+ const noticePoll=setInterval(()=>{if(desktopNotices.isEnabled()&&!wc.isDestroyed()&&!window.isDestroyed()&&(window.isMinimized()||!window.isVisible())&&same(wc.getURL()))wc.send('noctaa:desktop-notice-poll')},15000);noticePoll.unref?.();
+
  wc.on('did-start-navigation',(_e,_url,isInPlace,isMainFrame)=>{if(isMainFrame&&!isInPlace)presence.update(null)});
  wc.on('render-process-gone',()=>presence.update(null));
 
@@ -108,6 +116,7 @@ function create(){
  window.on('closed',()=>{
   ipcMain.removeListener('noctaa:title-theme',receiveTheme);
   ipcMain.removeListener('noctaa:discord-track',receivePresence);
+  clearInterval(noticePoll);desktopNotices.dispose();ipcMain.removeListener('noctaa:desktop-notice',receiveDesktopNotice);ipcMain.removeHandler('noctaa:desktop-notices-set');
   ipcMain.removeHandler('noctaa:discord-mode');ipcMain.removeHandler('noctaa:discord-set-mode');presence.stop();
   if(!wc.isDestroyed())wc.close({waitForBeforeUnload:false});
   if(appContents===wc)appContents=null;
