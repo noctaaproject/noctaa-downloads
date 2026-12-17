@@ -1,6 +1,6 @@
 {
   "name": "noctaa-desktop",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "noctaa Desktop",
   "author": "noctaa",
   "main": "main.cjs",
@@ -17,6 +17,7 @@
     "productName": "noctaa",
     "files": [
       "main.cjs",
+      "discord-presence.cjs",
       "theme-preload.cjs",
       "titlebar.html",
       "build/icon.ico",

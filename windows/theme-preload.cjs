@@ -1,6 +1,11 @@
 // Runs in the isolated, sandboxed renderer. No APIs are exposed to the page.
-const {ipcRenderer}=require('electron');
+const {ipcRenderer,contextBridge}=require('electron');
 if(process.isMainFrame&&location.origin==='https://noctaa.onrender.com'){
+ contextBridge.exposeInMainWorld('noctaaDiscord',Object.freeze({
+  getMode:()=>ipcRenderer.invoke('noctaa:discord-mode'),
+  setMode:value=>ipcRenderer.invoke('noctaa:discord-set-mode',value),
+  update:track=>ipcRenderer.send('noctaa:discord-track',track)
+ }));
  let previous='';
  function watchTheme(){
   const root=document.documentElement;

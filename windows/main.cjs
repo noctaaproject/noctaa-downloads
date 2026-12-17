@@ -1,5 +1,7 @@
 const {app,BrowserWindow,WebContentsView,shell,dialog,ipcMain}=require('electron');
 const path=require('node:path');
+const fs=require('node:fs');
+const {DiscordPresence,validMode}=require('./discord-presence.cjs');
 const HOME='https://noctaa.onrender.com';
 let win,appContents,busy=false;
 function same(u){try{return new URL(u).origin===HOME}catch{return false}}
@@ -74,6 +76,23 @@ function create(){
   color=next;paintChrome();
  }
  ipcMain.on('noctaa:title-theme',receiveTheme);
+ // Presence preference stays on this PC. Song names are never sent by default.
+ const modeFile=path.join(app.getPath('userData'),'discord-presence.json');
+ let mode='general';try{const saved=JSON.parse(fs.readFileSync(modeFile,'utf8'));if(validMode(saved))mode=saved}catch{}
+ const presence=new DiscordPresence({mode});presence.start();
+ function trustedPresence(e){return !window.isDestroyed()&&e.sender===wc&&e.senderFrame&&e.senderFrame.parent===null&&same(e.senderFrame.url)}
+ ipcMain.handle('noctaa:discord-mode',e=>trustedPresence(e)?presence.mode:'off');
+ ipcMain.handle('noctaa:discord-set-mode',(e,next)=>{
+  if(!trustedPresence(e)||!validMode(next))return 'off';
+  // Persist before changing a privacy preference.
+  try{fs.writeFileSync(modeFile,JSON.stringify(next),{mode:0o600})}catch{throw Error('No se pudo guardar la preferencia de Discord')}
+  presence.setMode(next);return presence.mode;
+ });
+ function receivePresence(e,track){if(trustedPresence(e))presence.update(track)}
+ ipcMain.on('noctaa:discord-track',receivePresence);
+ wc.on('did-start-navigation',(_e,_url,isInPlace,isMainFrame)=>{if(isMainFrame&&!isInPlace)presence.update(null)});
+ wc.on('render-process-gone',()=>presence.update(null));
+
  wc.on('page-title-updated',(_event,next)=>{
   title=String(next||'[noctaa]').slice(0,120);if(!window.isDestroyed()){window.setTitle(title);paintChrome()}
  });
@@ -88,6 +107,8 @@ function create(){
  window.on('leave-full-screen',()=>{layout();paintChrome()});
  window.on('closed',()=>{
   ipcMain.removeListener('noctaa:title-theme',receiveTheme);
+  ipcMain.removeListener('noctaa:discord-track',receivePresence);
+  ipcMain.removeHandler('noctaa:discord-mode');ipcMain.removeHandler('noctaa:discord-set-mode');presence.stop();
   if(!wc.isDestroyed())wc.close({waitForBeforeUnload:false});
   if(appContents===wc)appContents=null;
  });
