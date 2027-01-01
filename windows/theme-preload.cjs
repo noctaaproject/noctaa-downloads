@@ -3,6 +3,7 @@ const {ipcRenderer,contextBridge}=require('electron');
 if(process.isMainFrame&&location.origin==='https://noctaa.onrender.com'){
  contextBridge.exposeInMainWorld('noctaaDiscord',Object.freeze({
   getMode:()=>ipcRenderer.invoke('noctaa:discord-mode'),
+  status:()=>ipcRenderer.invoke('noctaa:discord-status'),
   setMode:value=>ipcRenderer.invoke('noctaa:discord-set-mode',value),
   update:track=>ipcRenderer.send('noctaa:discord-track',track)
  }));

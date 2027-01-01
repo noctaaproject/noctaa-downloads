@@ -84,6 +84,7 @@ function create(){
  const presence=new DiscordPresence({mode});presence.start();
  function trustedPresence(e){return !window.isDestroyed()&&e.sender===wc&&e.senderFrame&&e.senderFrame.parent===null&&same(e.senderFrame.url)}
  ipcMain.handle('noctaa:discord-mode',e=>trustedPresence(e)?presence.mode:'off');
+ ipcMain.handle('noctaa:discord-status',e=>trustedPresence(e)?presence.snapshot():null);
  ipcMain.handle('noctaa:discord-set-mode',(e,next)=>{
   if(!trustedPresence(e)||!validMode(next))return 'off';
   // Persist before changing a privacy preference.
@@ -121,7 +122,7 @@ function create(){
   ipcMain.removeListener('noctaa:discord-track',receivePresence);
   clearInterval(noticePoll);desktopNotices.dispose();ipcMain.removeListener('noctaa:desktop-notice',receiveDesktopNotice);ipcMain.removeHandler('noctaa:desktop-notices-set');
   ipcMain.removeHandler('noctaa:update-status');ipcMain.removeHandler('noctaa:update-check');
-  ipcMain.removeHandler('noctaa:discord-mode');ipcMain.removeHandler('noctaa:discord-set-mode');presence.stop();
+  ipcMain.removeHandler('noctaa:discord-status');ipcMain.removeHandler('noctaa:discord-mode');ipcMain.removeHandler('noctaa:discord-set-mode');presence.stop();
   if(!wc.isDestroyed())wc.close({waitForBeforeUnload:false});
   if(appContents===wc)appContents=null;
  });
