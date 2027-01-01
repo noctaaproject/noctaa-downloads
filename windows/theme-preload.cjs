@@ -11,6 +11,7 @@ if(process.isMainFrame&&location.origin==='https://noctaa.onrender.com'){
   send:(id,body)=>ipcRenderer.send('noctaa:desktop-notice',id,body),
   onPoll:fn=>{if(typeof fn==='function')ipcRenderer.on('noctaa:desktop-notice-poll',()=>fn())}
  }));
+ contextBridge.exposeInMainWorld('noctaaUpdater',Object.freeze({status:()=>ipcRenderer.invoke('noctaa:update-status'),check:()=>ipcRenderer.invoke('noctaa:update-check')}));
  let previous='';
  function watchTheme(){
   const root=document.documentElement;

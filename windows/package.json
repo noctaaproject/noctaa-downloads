@@ -1,6 +1,6 @@
 {
   "name": "noctaa-desktop",
-  "version": "1.4.4",
+  "version": "1.4.7",
   "description": "noctaa Desktop",
   "author": "noctaa",
   "main": "main.cjs",
@@ -22,7 +22,8 @@
       "theme-preload.cjs",
       "titlebar.html",
       "build/icon.ico",
-      "package.json"
+      "package.json",
+      "windows-updater.cjs"
     ],
     "win": {
       "icon": "build/icon.ico",

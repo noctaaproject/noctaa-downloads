@@ -3,6 +3,7 @@ const path=require('node:path');
 const fs=require('node:fs');
 const {createDesktopNotices}=require('./desktop-notifications.cjs');
 const {DiscordPresence,validMode}=require('./discord-presence.cjs');
+const {createWindowsUpdater}=require('./windows-updater.cjs');
 const HOME='https://noctaa.onrender.com';
 let win,appContents,busy=false;
 function same(u){try{return new URL(u).origin===HOME}catch{return false}}
@@ -91,6 +92,8 @@ function create(){
  });
  function receivePresence(e,track){if(trustedPresence(e))presence.update(track)}
  ipcMain.on('noctaa:discord-track',receivePresence);
+ ipcMain.handle('noctaa:update-status',e=>trustedPresence(e)?updater.snapshot():null);
+ ipcMain.handle('noctaa:update-check',e=>trustedPresence(e)?updater.manual():null);
  const desktopNotices=createDesktopNotices({Notification,file:path.join(app.getPath('userData'),'desktop-notifications.json'),icon:path.join(__dirname,'build','icon.ico'),focus:()=>{if(window.isDestroyed())return;if(window.isMinimized())window.restore();window.show();window.focus();wc.focus()}});
  ipcMain.handle('noctaa:desktop-notices-set',(e,enabled)=>trustedPresence(e)?desktopNotices.setEnabled(enabled):{enabled:false,supported:false});
  function receiveDesktopNotice(e,id,body){if(trustedPresence(e))desktopNotices.send(id,body)}
@@ -117,6 +120,7 @@ function create(){
   ipcMain.removeListener('noctaa:title-theme',receiveTheme);
   ipcMain.removeListener('noctaa:discord-track',receivePresence);
   clearInterval(noticePoll);desktopNotices.dispose();ipcMain.removeListener('noctaa:desktop-notice',receiveDesktopNotice);ipcMain.removeHandler('noctaa:desktop-notices-set');
+  ipcMain.removeHandler('noctaa:update-status');ipcMain.removeHandler('noctaa:update-check');
   ipcMain.removeHandler('noctaa:discord-mode');ipcMain.removeHandler('noctaa:discord-set-mode');presence.stop();
   if(!wc.isDestroyed())wc.close({waitForBeforeUnload:false});
   if(appContents===wc)appContents=null;
@@ -130,10 +134,21 @@ function create(){
  window.loadFile(path.join(__dirname,'titlebar.html')).catch(()=>dialog.showErrorBox('noctaa','No se pudo cargar la barra de la aplicación.'));
  wc.loadURL(HOME).then(()=>{if(!wc.isDestroyed()&&!window.isDestroyed())wc.focus()}).catch(()=>{if(!window.isDestroyed())dialog.showErrorBox('noctaa','No se pudo conectar. Revisa tu conexion y vuelve a abrir la app.')});
 }
-// Native updater: detect the latest official Windows release, offer the installer.
-const UPDATE_API='https://api.github.com/repos/noctaaproject/noctaa-downloads/releases/latest';
-let updateBusy=false,offeredVersion='',pendingUpdate=null;
-function newerVersion(candidate,current){const parse=v=>/^\d+\.\d+\.\d+$/.test(v)?v.split('.').map(Number):null;const a=parse(candidate),b=parse(current);if(!a||!b)return false;for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false}
-async function offerUpdate(){if(!pendingUpdate||!win||win.isDestroyed()||!win.isFocused()||busy||offeredVersion===pendingUpdate.version)return;const update=pendingUpdate;offeredVersion=update.version;try{const answer=await dialog.showMessageBox(win,{type:'info',title:'noctaa',message:'Hay una actualización de noctaa disponible.',detail:'Versión '+update.version+'. Podés descargar el instalador y actualizar cuando quieras. La música y tus datos locales no se modifican.',buttons:['Descargar actualización','Más tarde'],defaultId:1,cancelId:1,noLink:true});if(answer.response===0)await shell.openExternal(update.url)}catch{}}
-async function checkWindowsUpdate(){if(process.platform!=='win32'||!app.isPackaged||updateBusy)return;updateBusy=true;try{let r=await fetch(UPDATE_API,{headers:{Accept:'application/vnd.github+json','User-Agent':'noctaa-desktop'},signal:AbortSignal.timeout(10000)});if(!r.ok)return;let release=await r.json(),version=String(release.tag_name||'').replace(/^windows-v/,'');if(release.draft||release.prerelease||!newerVersion(version,app.getVersion()))return;let asset=release.assets?.find(x=>x.name==='noctaa-Setup.exe'&&x.state==='uploaded'&&x.size>1024*1024);if(!asset)return;let url=new URL(asset.browser_download_url);if(url.origin!=='https://github.com'||url.pathname!=='/noctaaproject/noctaa-downloads/releases/download/windows-v'+version+'/noctaa-Setup.exe'||url.search||url.hash||url.username||url.password)return;pendingUpdate={version,url:url.href};await offerUpdate()}catch{}finally{updateBusy=false}}
-app.setAppUserModelId('com.noctaa.desktop');app.whenReady().then(()=>{create();win.on('focus',()=>{offerUpdate()});setTimeout(checkWindowsUpdate,15000);const timer=setInterval(checkWindowsUpdate,6*60*60*1000);timer.unref?.()});app.on('window-all-closed',()=>app.quit());
+// Installer updates use only the official public release and a verified SHA-256.
+const updater=createWindowsUpdater({app,dialog,getWindow:()=>win,canOffer:()=>!busy});
+app.setAppUserModelId('com.noctaa.desktop');
+app.whenReady().then(()=>{
+ create();updater.cleanup();
+ win.on('focus',()=>{updater.automatic().catch(()=>{})});
+ setTimeout(()=>updater.automatic().catch(()=>{}),15000);
+ const timer=setInterval(()=>updater.automatic().catch(()=>{}),60*60*1000);timer.unref?.();
+});
+let installingOnExit=false,allowQuit=false;
+app.on('before-quit',event=>{
+ if(allowQuit)return;
+ if(installingOnExit){event.preventDefault();return}
+ if(!updater.shouldInstallOnQuit())return;
+ event.preventDefault();installingOnExit=true;
+ updater.installOnQuit().finally(()=>{allowQuit=true;app.quit()});
+});
+app.on('window-all-closed',()=>app.quit());
