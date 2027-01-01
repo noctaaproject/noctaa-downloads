@@ -1,0 +1,40 @@
+{
+  "name": "noctaa-desktop",
+  "version": "1.4.5",
+  "description": "noctaa Desktop",
+  "author": "noctaa",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.noctaa.desktop",
+    "productName": "noctaa",
+    "files": [
+      "main.cjs",
+      "desktop-notifications.cjs",
+      "discord-presence.cjs",
+      "theme-preload.cjs",
+      "titlebar.html",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": "nsis",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "artifactName": "noctaa-Setup.${ext}"
+  }
+}
